@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>러닝 코스 추천기</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f4efe4;--ink:#1b2329;--mute:#5b666d;--card:#fffdf8;--line:#ddd2bd;--c0:#ff4d1f;--c1:#6a45ff;--c2:#e0287d}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 "Gothic A1",system-ui,sans-serif;word-break:keep-all;display:grid;grid-template-columns:380px minmax(0,1fr)}
+aside{padding:22px 20px;overflow-y:auto;border-right:1px solid var(--line)}
+h1{font-size:28px;line-height:1.1;margin:0 0 6px;font-weight:800}
+.sub{color:var(--mute);font-size:14px;margin:0 0 18px}
+label{display:block;font-weight:600;font-size:14px;margin:12px 0 4px}
+.row{display:flex;gap:8px}
+input{font:16px "Gothic A1",sans-serif;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);width:100%}
+button{font:700 16px "Gothic A1",sans-serif;min-height:44px;padding:8px 14px;border-radius:10px;border:0;cursor:pointer;background:var(--ink);color:#fff;white-space:nowrap}
+button.ghost{background:#fff;color:var(--ink);border:1px solid var(--line)}
+button:disabled{opacity:.45;cursor:not-allowed}
+input:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #6a45ff;outline-offset:2px}
+#go{width:100%;margin-top:16px;font-size:17px;min-height:50px}
+.start{font-size:13px;color:var(--mute);margin-top:6px}
+#status{margin:14px 0 0;font-size:14px;color:var(--mute);min-height:21px}
+#status.err{color:#b23a1e;font-weight:600}
+.res{margin-top:12px;display:grid;gap:10px}
+.c{background:var(--card);border:2px solid var(--line);border-radius:14px;padding:12px 14px;cursor:pointer;text-align:left;color:var(--ink);font-weight:400;display:block;width:100%}
+.c.on{border-color:var(--k);box-shadow:0 0 0 3px color-mix(in srgb,var(--k) 20%,transparent)}
+.c h3{margin:0 0 4px;font-size:17px;display:flex;align-items:center;gap:8px}
+.c h3 i{width:14px;height:14px;border-radius:50%;background:var(--k);flex:none}
+.c .n{display:flex;gap:16px;flex-wrap:wrap}
+.c .n b{font-size:22px;white-space:nowrap}
+.c .n span{font-size:12px;color:var(--mute);display:block}
+.bar{height:8px;border-radius:4px;background:#eee;margin:8px 0 6px;overflow:hidden}.bar div{height:100%;background:var(--k)}
+.c a{font-size:14px;font-weight:700;color:var(--k)}
+.warn{font-size:13px;color:#b23a1e}
+#reset{width:100%;margin-top:8px}
+.row2{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.row2 button{font-size:14px;min-height:38px;padding:6px 10px;flex:1 0 auto}
+.row2 button.on{outline:3px solid #e8541e}
+.flag{background:#e8541e;border:4px solid #fff;border-radius:4px;box-shadow:0 1px 6px #0007}
+.tags{list-style:none;margin:6px 0 8px;padding:0;display:grid;gap:3px;font-size:13px}
+.tags li::before{display:inline-block;width:1.3em;font-weight:800}
+.tags .p{color:#1f7a3a}.tags .p::before{content:"＋"}
+.tags .m{color:#b23a1e}.tags .m::before{content:"－"}
+.tags .i{color:var(--mute)}.tags .i::before{content:"•"}
+#map{height:100%}
+.km{background:var(--k);color:#fff;border:2px solid #fff;border-radius:50%;width:26px!important;height:26px!important;display:grid!important;place-items:center;font:800 13px "Gothic A1",sans-serif;box-shadow:0 1px 4px #0005}
+.pin{background:#1b2329;border:4px solid #fff;border-radius:50%;box-shadow:0 1px 6px #0007}
+.note{font-size:12px;color:var(--mute);margin-top:16px}
+.wx{margin-top:14px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card);font-size:14px;line-height:1.5}.wx b{font-size:15px}.wx .hot{color:#b23a1e;font-weight:700}
+.c{white-space:normal}
+.tags .bad{color:#fff;background:#c62828;border-radius:6px;padding:2px 6px;font-weight:700}.tags .bad::before{content:"⚠"}
+@media(max-width:800px){html,body{height:auto}body{grid-template-columns:1fr;grid-template-rows:auto 55vh}aside{overflow:visible;border-right:0}}
+</style>
+</head>
+<body>
+<aside>
+  <h1>러닝 코스 추천기</h1>
+  <p class="sub">출발지와 거리를 정하면, 공원·산책로를 많이 지나는 순환 코스 3개를 찾아 드립니다.</p>
+
+  <label for="q">출발지</label>
+  <form class="row" id="sform"><input id="q" placeholder="장소 검색 (예: Katara)" autocomplete="off"><button class="ghost" type="submit">검색</button></form>
+  <div class="start" id="startTxt"></div>
+  <div class="row2"><button class="ghost" type="button" id="meS">📍 내 위치</button><button class="ghost" type="button" id="homeS">🏠 우리집에서 출발</button></div>
+  <div class="row2"><button class="ghost" type="button" id="setHome">💾 지금 출발지를 우리집으로 저장</button></div>
+  <div class="start">지도를 클릭하거나 검은 핀을 끌어서 옮길 수도 있습니다.</div>
+
+  <label>도착지</label>
+  <div class="start" id="endTxt"></div>
+  <div class="row2"><button class="ghost" type="button" id="pickE">📍 지도에서 고르기</button><button class="ghost" type="button" id="homeE">🏠 우리집</button><button class="ghost" type="button" id="loopE">순환</button></div>
+
+  <label for="km">거리 (km)</label>
+  <input id="km" type="number" min="1" max="30" step="0.5" value="5" inputmode="decimal">
+
+  <label for="pace">내 페이스 (1km당 분:초)</label>
+  <input id="pace" value="6:00" inputmode="numeric" placeholder="6:00" autocomplete="off">
+
+  <div id="wx" class="wx" hidden></div>
+
+  <button id="go" type="button">코스 찾기</button>
+  <button id="reset" class="ghost" type="button" hidden>초기화</button>
+  <p id="status" role="status"></p>
+  <div class="res" id="res"></div>
+  <p class="note">지도·길 데이터 © OpenStreetMap 기여자, 지도 그림 © Esri. 날씨 Open-Meteo. 랜드마크는 OpenStreetMap 기준. 경로: FOSSGIS 도보 경로 서비스. 산책로 비율은 지도 데이터에 등록된 보행로·공원 기준입니다.</p>
+</aside>
+<div id="map"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="core.js"></script>
+<script src="landmarks.js"></script>
+<script src="walkdata.js"></script>
+<script>
+{
+const DEF=[25.36822,51.55113],COL=['var(--c0)','var(--c1)','var(--c2)'],HEX=['#ff4d1f','#6a45ff','#e0287d'];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+let start=DEF,startName='메디나 센트랄레';
+try{const s=JSON.parse(localStorage.getItem('rc-start'));if(s&&s.p)({p:start,n:startName}=s)}catch(e){}
+// 우리집은 코드에 두지 않고 이 기기 브라우저에만 저장(공개 페이지라서)
+let HOME=null;try{HOME=JSON.parse(localStorage.getItem('rc-home'))}catch(e){}
+const HOME_NAME='우리집';
+let end=null,pickEnd=false; // end=null이면 순환
+
+const map=L.map('map').setView(start,15);
+// OSM·CARTO 타일은 파일로 연 페이지(출처 정보 없음)를 막아서 Esri 도로 지도 사용
+L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'지도 © Esri'}).addTo(map);
+const pin=L.marker(start,{draggable:true,icon:L.divIcon({className:'pin',iconSize:[22,22]})}).addTo(map);
+const layer=L.layerGroup().addTo(map);
+if(window.Landmarks)Landmarks.add(map); // 랜드마크 이름(우상단에서 켜고 끔)
+const setStart=(p,name)=>{start=[+p[0],+p[1]];startName=name;pin.setLatLng(start);$('startTxt').textContent='현재 출발지: '+name;
+  try{localStorage.setItem('rc-start',JSON.stringify({p:start,n:name}))}catch(e){}};
+setStart(start,startName);
+const flag=L.marker(start,{draggable:true,icon:L.divIcon({className:'flag',iconSize:[20,20]})});
+const setEnd=(p,name)=>{pickEnd=false;$('pickE').classList.remove('on');
+  if(!p){end=null;flag.remove();$('endTxt').textContent='출발지로 돌아오는 순환 코스';return}
+  end=[+p[0],+p[1]];flag.setLatLng(end).addTo(map);$('endTxt').textContent='도착지: '+name+' (주황 핀)'};
+setEnd(null);
+flag.on('dragend',()=>{const l=flag.getLatLng();setEnd([l.lat,l.lng],'지도에서 고른 지점')});
+map.on('click',e=>pickEnd?setEnd([e.latlng.lat,e.latlng.lng],'지도에서 고른 지점'):setStart([e.latlng.lat,e.latlng.lng],'지도에서 고른 지점'));
+const noHome=()=>status('우리집이 아직 없습니다. 출발지를 집 위치로 옮긴 뒤 "지금 출발지를 우리집으로 저장"을 눌러 주세요.',true);
+$('homeS').onclick=()=>{if(!HOME)return noHome();setStart(HOME,HOME_NAME);map.setView(start,15)};
+$('homeE').onclick=()=>HOME?setEnd(HOME,HOME_NAME):noHome();
+$('setHome').onclick=()=>{HOME=start.slice();try{localStorage.setItem('rc-home',JSON.stringify(HOME))}catch(e){}status('지금 출발지를 우리집으로 저장했습니다(이 기기에만 저장).')};
+$('meS').onclick=()=>{
+  if(!navigator.geolocation)return status('이 브라우저는 위치 기능을 지원하지 않습니다.',true);
+  status('내 위치 확인 중…');
+  navigator.geolocation.getCurrentPosition(p=>{setStart([p.coords.latitude,p.coords.longitude],'내 위치');map.setView(start,16);status('')},
+    ()=>status('위치를 가져오지 못했습니다. 휴대폰 위치 권한을 켜거나 지도를 눌러 출발지를 정해 주세요.',true),{enableHighAccuracy:true,timeout:15000});
+};
+$('loopE').onclick=()=>setEnd(null);
+$('pickE').onclick=()=>{pickEnd=!pickEnd;$('pickE').classList.toggle('on',pickEnd);if(pickEnd)status('지도를 클릭하면 도착지가 됩니다.')};
+pin.on('dragend',()=>{const l=pin.getLatLng();setStart([l.lat,l.lng],'지도에서 고른 지점')});
+
+const status=(t,err)=>{$('status').textContent=t;$('status').className=err?'err':''};
+// 응답 없는 서버를 끝없이 기다리지 않도록 요청마다 제한 시간
+async function getJSON(url,opt,ms=20000){const r=await fetch(url,{...opt,signal:AbortSignal.timeout(ms)});if(!r.ok)throw new Error(r.status);return r.json()}
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+
+$('sform').addEventListener('submit',async e=>{
+  e.preventDefault();const q=$('q').value.trim();if(!q)return;
+  status('장소 찾는 중…');
+  try{
+    const r=(await getJSON('https://nominatim.openstreetmap.org/search?format=json&limit=5&viewbox=51.30,25.50,51.70,25.15&bounded=1&q='+encodeURIComponent(q))).filter(x=>x.class!=='boundary');
+    if(!r.length){status('"'+q+'"을(를) 도하 안에서 찾지 못했습니다. 전체 이름(예: Aspire Park)으로 검색하거나 지도를 클릭해 주세요.',true);return}
+    setStart([r[0].lat,r[0].lon],r[0].display_name.split(',').slice(0,2).join(','));map.setView(start,15);status('');
+  }catch(err){status('장소 검색 서비스에 연결하지 못했습니다. 지도를 클릭해 출발지를 정해 주세요.',true)}
+});
+
+// 주변 보행로·공원(실패하면 null → 산책로 비율 "확인 불가")
+async function greenery(radius,center){
+  const [la,lo]=center;
+  const q=`[out:json][timeout:60];(way["highway"~"^(footway|pedestrian|path|cycleway|track|steps|living_street|corridor)$"](around:${radius},${la},${lo});way["highway"]["foot"="no"](around:${radius},${la},${lo});way["leisure"~"^(park|garden)$"](around:${radius},${la},${lo});way["natural"="beach"](around:${radius},${la},${lo});way["highway"~"^(trunk|primary|secondary|tertiary)(_link)?$"](around:${radius},${la},${lo}););out geom;`;
+  // 펄 일대는 함께 둔 walkdata.js를 바로 사용(데이터 서버가 자주 멈춤). 반경 안 길만 골라 계산을 가볍게
+  const W=window.WalkData;
+  if(W){const [s,w,n,e]=W.bbox,dl=radius/111000,dg=radius/100000;
+    if(la-dl>=s&&la+dl<=n&&lo-dg>=w&&lo+dg<=e){
+      const near=g=>g.some(p=>Math.abs(p[0]-la)<=dl&&Math.abs(p[1]-lo)<=dg);
+      return{paths:W.paths.filter(near),parks:W.parks.filter(near),roads:W.roads.filter(near)};
+    }}
+  const key=`rc-g2:${la.toFixed(3)},${lo.toFixed(3)},${radius}`;
+  try{const c=JSON.parse(localStorage.getItem(key));if(c)return c}catch(e){}
+  // 주 서버 실패 시 예비 서버 한 번
+  const servers=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter'];
+  let d=null;
+  for(const u of servers){
+    try{d=await getJSON(u,{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'}},65000);if(d&&d.elements)break;d=null}catch(e){}
+  }
+  if(!d)return null;
+  try{
+    const paths=[],parks=[],roads=[];
+    // shortcut: 공원은 단일 way만 반영(여러 조각 relation 공원은 빠짐), 빠지는 공원이 많으면 relation도 받을 것
+    for(const w of d.elements){const g=(w.geometry||[]).map(p=>[p.lat,p.lon]);if(g.length<2)continue;(/^(trunk|primary|secondary|tertiary)/.test(w.tags.highway||"")||w.tags.foot==='no'?roads:w.tags.highway?paths:parks).push(g)}
+    const g={paths,parks,roads};
+    try{localStorage.setItem(key,JSON.stringify(g))}catch(e){} // 너무 크면 저장만 건너뜀
+    return g;
+  }catch(e){return null}
+}
+
+async function route(wps){
+  const pts=[start,...wps,end||start].map(p=>p[1].toFixed(6)+','+p[0].toFixed(6)).join(';');
+  const key='rc-r:'+pts;
+  try{const c=JSON.parse(localStorage.getItem(key));if(c)return{coords:c,len:Core.routeLength(c),wps}}catch(e){}
+  // 무료 경로 서버는 요청이 몰리면 429 후 연결을 붙잡아 둠(재현: 12번째 요청부터) → 하나씩, 간격 두고, 막히면 빨리 포기
+  if(failStreak>=2)throw new Error('blocked');
+  for(let a=0;;a++){
+    const gap=lastReq+300-Date.now();if(gap>0)await sleep(gap);lastReq=Date.now();
+    try{
+      const d=await getJSON('https://routing.openstreetmap.de/routed-foot/route/v1/foot/'+pts+'?overview=full&geometries=geojson',{},10000);
+      failStreak=0;
+      const c=d.routes[0].geometry.coordinates.map(([lo,la])=>[la,lo]);
+      try{localStorage.setItem(key,JSON.stringify(c))}catch(e){}
+      return{coords:c,len:Core.routeLength(c),wps};
+    }catch(e){
+      if(e.message==='429'&&a===0){await sleep(3000);continue}
+      failStreak++;throw e;
+    }
+  }
+}
+let lastReq=0,failStreak=0;
+
+// 목표 거리에 맞게 반지름을 최대 2번 조정
+async function fit(i,target,tick,rot,alive){
+  let k=1,best=null;
+  for(let t=0;t<3&&alive();t++){
+    let r;try{r=await route(Core.candidateWaypointsAB(start,end||start,target,k,rot)[i])}catch(e){if(best)break;throw e} // 막혀도 이미 얻은 경로는 살림
+    if(!best||Math.abs(r.len-target)<Math.abs(best.len-target))best=r;
+    if(Math.abs(r.len-target)/target<=0.1)break;
+    k*=target/r.len;
+  }
+  tick();return best;
+}
+
+async function pool(tasks,n){const out=[];let i=0;
+  await Promise.all(Array.from({length:n},async()=>{while(i<tasks.length){const j=i++;try{out[j]=await tasks[j]()}catch(e){out[j]=null}}}));return out}
+
+let results=[],runId=0;
+function draw(sel){
+  layer.clearLayers();
+  results.forEach((r,i)=>{if(i!==sel)L.polyline(r.coords,{color:HEX[i],weight:5,opacity:.55,dashArray:'10 10'}).addTo(layer)});
+  const r=results[sel];
+  L.polyline(r.coords,{color:'#fff',weight:11,opacity:.9}).addTo(layer);
+  L.polyline(r.coords,{color:HEX[sel],weight:7}).addTo(layer);
+  for(const [la,lo,n] of Core.kmMarks(r.coords))L.marker([la,lo],{icon:L.divIcon({className:'km',html:n,iconSize:[26,26]}),interactive:false}).addTo(layer).getElement().style.setProperty('--k',HEX[sel]);
+  if(r.wc){for(const u of r.wc.unk)L.polyline(u.coords,{color:'#555',weight:4,dashArray:'2 7'}).addTo(layer);
+    for(const c of r.wc.car)L.polyline(c.coords,{color:'#c62828',weight:9}).bindTooltip('보도 없는 차도 '+Math.round(c.len)+'m').addTo(layer)}
+  pin.setZIndexOffset(1000);
+  document.querySelectorAll('.c').forEach((c,i)=>c.classList.toggle('on',i===sel));
+}
+// 코스별 장점(p)·단점(m)·특징(i)
+function traits(r){
+  const t=[],pc=x=>Math.round(x*100)+'%';
+  if(!r.wc)t.push(['bad','보도 확인 전 — 차도만 있는 구간이 있을 수 있음']);
+  else if(r.wc.carLen)t.push(['bad','보도 없는 차도 '+Math.round(r.wc.carLen)+'m (지도의 빨간 구간)']);
+  else t.push(['p','차도만 있는 구간 없음 (지도 데이터 기준)']);
+  if(r.wc&&r.wc.unkLen>=200)t.push(['m','보도 정보가 지도에 없는 골목 '+Math.round(r.wc.unkLen)+'m (회색 점선)']);
+  if(r.share!=null){
+    if(r.share>=0.7)t.push(['p','공원·산책로 위주 ('+pc(r.share)+')']);
+    else if(r.share<0.4)t.push(['m','산책로가 적고 일반 보도 위주 ('+pc(r.share)+')']);
+    if(r.road>=0.15)t.push(['m','큰길 옆 '+pc(r.road)+' — 차 소음·횡단보도 많음']);
+    else if(r.road<0.05)t.push(['p','큰길 옆 구간 거의 없음']);
+  }
+  if(r.rep>=0.25)t.push(['m','같은 길 되돌아오기 '+pc(r.rep)+' (왕복·막다른 길)']);
+  else if(r.rep<0.1)t.push(['p','겹치는 길 거의 없음']);
+  if(!ok(r))t.push(['m','목표보다 '+Math.abs(Math.round(r.diff*100))+'% '+(r.diff>0?'김':'짧음')]);
+  t.push(['i','주로 출발지 '+r.dir+'쪽']);
+  const lm=window.Landmarks?Landmarks.list.filter(l=>r.coords.some(p=>Core.haversine(p,[l.lat,l.lon])<150)).map(l=>l.ko||l.name):[];
+  if(lm.length)t.push(['i','지나는 곳: '+lm.slice(0,4).join(' · ')]);
+  return '<ul class="tags">'+t.map(([k,s])=>`<li class="${k}">${esc(s)}</li>`).join('')+'</ul>';
+}
+const ok=c=>Math.abs(c.diff)<=0.1;
+function gurl(r){return'https://www.google.com/maps/dir/?api=1&origin='+start.join(',')+'&destination='+(end||start).join(',')+'&travelmode=walking&waypoints='+r.wps.map(w=>w[0].toFixed(6)+','+w[1].toFixed(6)).join('|')}
+
+$('go').addEventListener('click',async()=>{
+  const km=parseFloat($('km').value);
+  if(!(km>=1&&km<=30)){status('거리는 1~30km 사이로 넣어 주세요.',true);return}
+  if(end&&Core.haversine(start,end)>km*1000*0.9){status('도착지가 너무 멉니다(직선 '+(Core.haversine(start,end)/1000).toFixed(1)+'km). 거리를 늘리거나 도착지를 가깝게 해 주세요.',true);return}
+  const myRun=++runId,target=km*1000,go=$('go');go.disabled=true;$('reset').hidden=false; // 검색 중엔 취소 역할
+  $('res').innerHTML='';layer.clearLayers();
+  try{
+    status('코스 계산과 공원·산책로 데이터 받기를 함께 진행 중…');
+    // 둘을 동시에 시작(데이터 서버가 30초 넘게 걸릴 때가 많음)
+    const e=end||start,gap=Core.haversine(start,e);
+    const greenP=greenery(Math.round(target*0.35+gap/2),[(start[0]+e[0])/2,(start[1]+e[1])/2]);
+    let done=0,total=6;const alive=()=>myRun===runId,tick=()=>{if(alive())status(`코스 계산 중 ${++done}/${total}`)};
+    const score=c=>c.share==null?0:c.share-0.5*c.road;
+    const pick=cs=>{const safe=c=>c.wc&&!c.wc.carLen?1:0;cs.sort((a,b)=>(safe(b)-safe(a))||(ok(b)-ok(a))||(score(b)-score(a))||(Math.abs(a.diff)-Math.abs(b.diff)));
+      const out=[];for(const c of cs){if(out.length===3)break;if(out.every(r=>Core.overlap(c.coords,r.coords)<0.7))out.push(c)}return out};
+    failStreak=0;
+    const run=async rot=>(await pool([0,1,2,3,4,5].map(i=>()=>alive()?fit(i,target,tick,rot,alive):null),1)).filter(Boolean).map(c=>{c.diff=(c.len-target)/target;c.rep=Core.repeatShare(c.coords);c.dir=Core.mainDirection(start,c.coords);return c});
+    let cands=await run(0);
+    // 보도 데이터가 이미 있으면(펄 일대는 내장) 거리 맞고 차도 없는 후보가 3개 될 때까지 더 찾음
+    const g0=await Promise.race([greenP,sleep(0).then(()=>undefined)]);
+    const good=g0?cands.filter(c=>ok(c)&&!Core.walkCheck(c.coords,g0.paths,g0.parks,g0.roads).carLen).length:cands.filter(ok).length-1;
+    if(alive()&&cands.length&&failStreak<2&&good<3){total=12;cands=cands.concat(await run(30))}
+    if(myRun!==runId)return; // 도중에 초기화함
+    if(!cands.length){status('경로 서버가 요청을 잠시 막았거나 연결되지 않습니다. 1~2분 뒤 다시 눌러 주세요.',true);return}
+    const render=green=>{
+      for(const c of cands){c.share=green?Core.pathShare(c.coords,green.paths,green.parks):null;c.road=green?Core.pathShare(c.coords,green.roads,[],20):0;c.wc=green?Core.walkCheck(c.coords,green.paths,green.parks,green.roads):null}
+      results=pick(cands);
+      for(const c of cands){if(results.length===3)break;if(!results.includes(c))results.push(c)}
+      $('res').innerHTML=results.map((r,i)=>`<button type="button" class="c" data-i="${i}" style="--k:${COL[i]}">
+      <h3><i></i>코스 ${i+1}</h3>
+      <div class="n"><div><b>${(r.len/1000).toFixed(2)} km</b><span>실제 거리</span></div><div><b>${dur(r.len)}</b><span>예상 시간</span></div>${r.share==null?'':`<div><b>${Math.round(r.share*100)}%</b><span>공원·산책로 비율</span></div><div><b>${Math.round(r.road*100)}%</b><span>큰길 옆</span></div>`}</div>
+      ${r.share==null?'':`<div class="bar"><div style="width:${Math.round(r.share*100)}%"></div></div>`}
+      ${traits(r)}
+      <a href="${esc(gurl(r))}" target="_blank" rel="noopener">Google 지도에서 열기 →</a> · <a href="#" data-gpx="${i}">GPX 받기 (시계·러닝 앱용)</a></button>`).join('');
+      draw(0);
+    };
+    render(null);map.fitBounds(L.latLngBounds(results.flatMap(r=>r.coords)),{padding:[30,30]});
+    go.disabled=false;
+    // 코스는 먼저 보여 주고, 공원·산책로 데이터(30~50초 걸리기도 함)가 오면 그때 순위를 다시 매김
+    status('코스를 찾았습니다. 보도가 있는 길인지 확인하는 중(처음엔 1분 가까이 걸릴 수 있음)…');
+    const green=await greenP;
+    if(myRun!==runId)return;
+    if(green){render(green);const n=results.filter(r=>r.wc.carLen).length;status(n?'보도를 확인했습니다. 코스 '+n+'개에 보도 없는 차도 구간이 있어 빨간색으로 표시했습니다(다른 후보가 없음).':'보도를 확인했습니다. 3개 코스 모두 차도만 있는 구간이 없습니다.',!!n)}
+    else status('보도 확인용 지도 데이터 서버가 응답하지 않습니다. 차도 구간이 있을 수 있으니 잠시 뒤 다시 눌러 확인해 주세요.',true);
+  }catch(err){if(myRun===runId)status('계산 중 오류가 났습니다: '+err.message,true)}
+  finally{go.disabled=false}
+});
+$('reset').addEventListener('click',()=>{
+  runId++;results=[];layer.clearLayers();$('res').innerHTML='';status('');$('reset').hidden=true;$('go').disabled=false;map.setView(start,15);
+});
+$('res').addEventListener('click',e=>{const a=e.target.closest('a');
+  if(a&&a.dataset.gpx){e.preventDefault();const i=+a.dataset.gpx,r=results[i],km=(r.len/1000).toFixed(2);
+    const u=URL.createObjectURL(new Blob([Core.gpx('러닝 코스 '+(i+1)+' '+km+'km',r.coords)],{type:'application/gpx+xml'}));
+    const d=document.createElement('a');d.href=u;d.download='running-course-'+(i+1)+'-'+km+'km.gpx';document.body.appendChild(d);d.click();d.remove();setTimeout(()=>URL.revokeObjectURL(u),5000);return}
+  if(a)return;const c=e.target.closest('.c');if(c)draw(+c.dataset.i)});
+// 예상 시간: 페이스(분:초 또는 분) × 거리
+function paceSec(){const m=$('pace').value.trim().match(/^(\d{1,2})(?::(\d{1,2}))?$/);if(!m)return 360;const v=+m[1]*60+(+(m[2]||0));return v>=150&&v<=1200?v:360}
+function dur(len){const t=Math.round(len/1000*paceSec()/60);return t<60?t+'분':Math.floor(t/60)+'시간 '+(t%60)+'분'}
+try{const v=localStorage.getItem('rc-pace');if(v)$('pace').value=v}catch(e){}
+$('pace').addEventListener('change',()=>{try{localStorage.setItem('rc-pace',$('pace').value)}catch(e){}
+  document.querySelectorAll('.c').forEach((c,i)=>{const b=c.querySelector('.n div:nth-child(2) b');if(b&&results[i])b.textContent=dur(results[i].len)})});
+
+// 날씨(Open-Meteo, 키 불필요): 지금 기온·체감·습도, 일몰, 저녁 시간대 체감온도
+(async()=>{try{
+  const d=await getJSON('https://api.open-meteo.com/v1/forecast?latitude='+start[0].toFixed(3)+'&longitude='+start[1].toFixed(3)+'&current=temperature_2m,apparent_temperature,relative_humidity_2m&hourly=apparent_temperature,relative_humidity_2m&daily=sunset&timezone=Asia%2FQatar&forecast_days=1',{},8000);
+  const c=d.current,hm=x=>x.slice(11,16),r=Math.round;
+  const eve=d.hourly.time.map((t,i)=>[t,d.hourly.apparent_temperature[i],d.hourly.relative_humidity_2m[i]]).filter(([t])=>{const h=+t.slice(11,13);return h>=17&&h<=21});
+  const best=eve.reduce((a,b)=>b[1]<a[1]?b:a,eve[0]);
+  const hot=x=>x>=32?' class="hot"':'';
+  $('wx').innerHTML=`<b>☀️ 오늘 날씨</b> · 일몰 ${hm(d.daily.sunset[0])}<br>지금 ${r(c.temperature_2m)}℃ (체감 <span${hot(c.apparent_temperature)}>${r(c.apparent_temperature)}℃</span>) · 습도 ${c.relative_humidity_2m}%`+
+    (best?`<br>저녁 17~21시 체감 ${[...new Set([r(Math.min(...eve.map(e=>e[1]))),r(Math.max(...eve.map(e=>e[1])))])].join('~')}℃, 가장 선선한 때 ${hm(best[0])} (습도 ${best[2]}%)`:'');
+  $('wx').hidden=false;
+}catch(e){/* 날씨는 덤: 실패하면 칸을 숨긴 채로 둠 */}})();
+if(location.hash==='#run')$('go').click(); // 주소 끝에 #run을 붙이면 열자마자 바로 찾기
+}
+</script>
+</body>
+</html>
